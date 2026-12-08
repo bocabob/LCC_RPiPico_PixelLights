@@ -20,9 +20,11 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <stddef.h>
 
 #if defined(EEPROM_APPENDED_ADDR)
-static_assert(EEPROM_APPENDED_ADDR > STRINGS_ADDR && EEPROM_APPENDED_ADDR < sizeof(config_mem_t),
+// offsetof, not STRINGS_ADDR: the generated address defines are 2 bytes short of CDI.xml (node_backport_plan.md Phase 5).
+static_assert(EEPROM_APPENDED_ADDR > offsetof(config_mem_t, strings) && EEPROM_APPENDED_ADDR < sizeof(config_mem_t),
               "BoardSettings.h's EEPROM_APPENDED_ADDR: where this version's appended elements start, after the strings");
 #endif
 
