@@ -45,6 +45,7 @@
 #include "config_mem_helper.h"
 #include "NodeIdentity.h"
 #include "node_firmware.h"
+#include "node_watchdog.h"
 
 #include "src/pico/rpi_pico_drivers.h"
 #include "src/pico/rpi_pico_can_drivers.h"
@@ -208,6 +209,8 @@ void setup() {
     delay(100);
   }
 
+  NodeWatchdog_print_boot_report();   // loudly, if the previous reset was the watchdog
+
   Serial.println("Can Statemachine init.....");
   
   RPiPicoCanDriver_setup();
@@ -326,6 +329,8 @@ static void _console_wipe_confirmed(void) {
 // ==== Loop One for LCC processes ==========================
 void loop() {
 
+  NodeWatchdog_core0_tick();   // this loop's heartbeat, for the hardware watchdog (node_watchdog.h)
+
   if (Serial.available()) {
 
     char ch = (char)Serial.read();
@@ -348,6 +353,8 @@ void loop() {
         Serial.println("'t': Display current time");
         Serial.println("'q': Query current time");
         Serial.println("'f': Firmware: this image's identity and CRC, and the upgrade over LCC");
+        Serial.println("'w': Watchdog: its state, and the longest turn of each loop since the last 'w'");
+        Serial.println("'W0' / 'W1': stop loop() / loop1() on purpose, to test the watchdog (the board resets)");
         Serial.println("'N<12 hex digits>': Provision node identity, e.g. N050101019422 — confirm with 'Y'");
       break;
       case 'e':
@@ -376,6 +383,18 @@ void loop() {
       break;
       case 'f':
         NodeFirmware_print_status();
+      break;
+      case 'w':
+        NodeWatchdog_print_status();
+      break;
+      case 'W': {   // 'W0' or 'W1'
+        char which[4];
+        size_t n = Serial.readBytesUntil('\n', which, sizeof(which) - 1);
+        while (n > 0 && (which[n - 1] == '\r' || which[n - 1] == ' ')) {
+          n--;
+        }
+        NodeWatchdog_hang((n == 1 && (which[0] == '0' || which[0] == '1')) ? (uint8_t)(which[0] - '0') : 2);
+      }
       break;
       case 'q':
         OpenLcbApplicationBroadcastTime_send_query(OpenLcbUserConfig_node_id, BROADCAST_TIME_ID_DEFAULT_FAST_CLOCK);
@@ -439,5 +458,6 @@ void loop() {
 
 // ==== Loop Two for node function processes ==========================
 void loop1() {
+  NodeWatchdog_core1_tick();   // this loop's heartbeat; feeds the hardware watchdog while loop() runs too
   ProcessPixels();
 }
