@@ -97,6 +97,15 @@ bool pixelsOn = false;
 
 /* NeoPixel parameters
 */
+// True for the string events that flip a state instead of setting one: cases 2, 5 and 6 of
+// PixelCallback()'s string events, below.
+bool PixelEventIsToggle(uint16_t callin) {
+  int sindex = (int)callin - NUM_LUM_EVENTS - NUM_GROUP_EVENTS;
+  if (sindex < 0) return false;    // luminosity or group
+  int event = sindex % 7;
+  return (event == 2) || (event == 5) || (event == 6);  // eidAllToggle, eidEffectsToggle, eidDimmerToggle
+}
+
 // ===== Process Consumer-eventIDs =====
 void PixelCallback(uint16_t callin) {  
   uint16_t index;
